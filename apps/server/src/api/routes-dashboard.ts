@@ -71,7 +71,7 @@ export async function registerDashboardRoutes(app: FastifyInstance) {
       many(db(), `SELECT id, revision_no, author, note, created_at, length(script_text) chars, script_text FROM script_revisions WHERE content_id=$1 ORDER BY revision_no`, [c.id]),
       many(db(), `SELECT * FROM content_sources WHERE content_id=$1`, [c.id]),
       many(db(), `SELECT id, version_id, kind, mime, bytes, width, height, timestamp_s, sampling_interval_s, shot_ref, meta, sha256 FROM assets WHERE content_id=$1 ORDER BY kind, timestamp_s NULLS FIRST`, [c.id]),
-      many(db(), `SELECT kind, start_s, end_s, label, ref, data FROM timeline_events WHERE content_id=$1 ORDER BY start_s, kind`, [c.id]),
+      many(db(), `SELECT kind, start_s, end_s, label, ref, data FROM timeline_events WHERE content_id=$1 ORDER BY start_s, kind, id`, [c.id]),
       many(db(), `SELECT * FROM publications WHERE content_id=$1 ORDER BY created_at`, [c.id]),
       many(db(), `SELECT id, code, status, version_id, created_at, expires_at, decided_at, decision, proposal FROM approval_requests WHERE content_id=$1 ORDER BY created_at`, [c.id]),
       many(db(), `SELECT e.code, ea.arm, e.primary_variable, e.status FROM experiment_assignments ea JOIN experiments e ON e.id=ea.experiment_id WHERE ea.content_id=$1`, [c.id]),

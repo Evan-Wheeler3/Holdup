@@ -13,6 +13,8 @@ import { db, many } from "../db/pool.js";
 import { diagnosePublication } from "../diagnostics/retention.js";
 import { enqueue } from "../jobs/queue.js";
 import { retryPublication } from "../publishing/orchestrator.js";
+import { audit } from "../lib/audit.js";
+import { sendOwnerNotice } from "../approvals/notify.js";
 import { httpError, need } from "./app.js";
 
 const actorOf = (req: FastifyRequest) => req.principal?.name ?? "unknown";
@@ -81,6 +83,22 @@ export async function registerProductionRoutes(app: FastifyInstance) {
   app.patch("/api/revisions/:id", prod, async (req) => {
     const b = z.object({ status: z.enum(["in_progress", "completed", "failed", "cannot_run"]), note: z.string() }).parse(req.body);
     return updateRevisionTask((req.params as any).id, b.status, b.note, actorOf(req));
+  });
+
+  /** Re-time an approved publication that has not been uploaded yet. Owner is notified; audit-logged. */
+  app.post("/api/publications/:id/schedule", prod, async (req) => {
+    const { publish_at } = z.object({ publish_at: z.string().datetime() }).parse(req.body);
+    const when = new Date(publish_at);
+    if (when.getTime() < Date.now() + 5 * 60_000) throw httpError(400, "publish_at must be at least 5 minutes in the future");
+    const r = await db().query(`UPDATE publications SET scheduled_for=$2, status='scheduled', updated_at=now() WHERE id=$1 AND platform_video_id IS NULL AND status IN ('queued','scheduled') RETURNING id, title, platform`, [(req.params as any).id, when]);
+    if (!r.rowCount) throw httpError(409, "Only approved publications that have not been uploaded can be rescheduled");
+    const pub = r.rows[0];
+    const n = (await db().query(`SELECT count(*)::int n FROM jobs WHERE type='publish.run' AND payload->>'publicationId'=$1`, [pub.id])).rows[0].n;
+    await db().query(`UPDATE jobs SET status='cancelled', updated_at=now() WHERE type='publish.run' AND status='queued' AND payload->>'publicationId'=$1`, [pub.id]);
+    await enqueue("publish.run", { publicationId: pub.id }, { idempotencyKey: `publish.run:${pub.id}:sched${n}`, runAt: new Date(when.getTime() - 15 * 60_000), maxAttempts: 6 });
+    await audit(actorOf(req), "publication.rescheduled", "publication", pub.id, { publish_at });
+    await sendOwnerNotice(`Rescheduled: ${pub.title}`, `${pub.platform} publication moved to ${when.toUTCString()} by ${actorOf(req)}.`).catch(() => {});
+    return { id: pub.id, scheduled_for: when.toISOString() };
   });
 
   app.post("/api/publications/:id/retry", { preHandler: need("owner") }, async (req) => retryPublication((req.params as any).id, "owner"));

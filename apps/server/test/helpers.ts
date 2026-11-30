@@ -10,6 +10,8 @@ let migrated = false;
 export async function ready() {
   if (!migrated) { await migrate(); migrated = true; }
   await db().query(`UPDATE system_settings SET value='false' WHERE key='publishing_paused'`);
+  // Tests exercise the API upload path; manual mode is tested explicitly.
+  await db().query(`UPDATE system_settings SET value='[]' WHERE key='manual_publish_platforms'`);
 }
 
 /** Register mock adapters under youtube/facebook names (test-only) and connect one account each. */

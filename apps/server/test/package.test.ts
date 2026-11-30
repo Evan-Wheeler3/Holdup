@@ -45,3 +45,14 @@ describe("production package", () => {
     expect(n).toBe(12);
   });
 });
+
+describe("timeline/render mismatch", () => {
+  it("samples only in-range shots and reports the mismatch instead of failing", async () => {
+    const c = await registerContent({ story_id: uniq("mm"), working_title: "Mismatch" }, "test");
+    await setTimeline(c.code, { fps: 30, shots: [{ id: 1, a: 0, b: 60 }, { id: 2, a: 60, b: 900 }, { id: 3, a: 900, b: 1700 }] }, "test");
+    const r = await registerRender(c.code, testVideo("pkg", 4, "purple"), "test");
+    const out = await extractPackage(r.version.id);
+    expect(out.counts.frame).toBe(2);
+    expect(out.warnings.join(" ")).toMatch(/do not match/);
+  });
+});

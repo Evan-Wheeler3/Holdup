@@ -1,5 +1,5 @@
 import { execFile } from "node:child_process";
-import { mkdtemp, readdir, rm } from "node:fs/promises";
+import { mkdtemp, readdir, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
@@ -24,8 +24,10 @@ export async function probeDuration(file: string): Promise<{ duration: number; w
   return { duration: Number(j.format?.duration ?? 0), width: j.streams?.[0]?.width ?? 0, height: j.streams?.[0]?.height ?? 0, fps: n! / (d || 1) };
 }
 
-async function frameAt(src: string, t: number, out: string, width = 540) {
+/** Extract one frame. Returns false (instead of throwing later) when ffmpeg produced nothing, e.g. past the end. */
+async function frameAt(src: string, t: number, out: string, width = 540): Promise<boolean> {
   await run("ffmpeg", ["-v", "error", "-y", "-ss", t.toFixed(3), "-i", src, "-frames:v", "1", "-vf", `scale=${width}:-2`, "-q:v", "3", out]);
+  return stat(out).then((s) => s.size > 0, () => false);
 }
 
 /**
@@ -40,9 +42,15 @@ export async function extractPackage(versionId: string, opts: ExtractOptions = {
   const info = await probeDuration(src);
   const shots = await many<{ ref: string; start_s: number; end_s: number }>(db(),
     `SELECT ref, start_s, end_s FROM timeline_events WHERE content_id=$1 AND kind='shot' AND (version_id=$2 OR version_id IS NULL) ORDER BY start_s`, [version.content_id, versionId]);
+  // QA: the shot timeline must match the render. A mismatch is reported, and only in-range shots are sampled.
+  const timelineEnd = shots.length ? Math.max(...shots.map((s) => Number(s.end_s ?? s.start_s))) : null;
+  const warnings: string[] = [];
+  if (timelineEnd !== null && Math.abs(timelineEnd - info.duration) > 0.5) {
+    warnings.push(`Shot timeline ends at ${timelineEnd.toFixed(2)} s but the render is ${info.duration.toFixed(2)} s — timeline and render do not match.`);
+  }
   // No shot list → treat fixed 2 s windows as pseudo-shots (labelled so).
   const windows = shots.length
-    ? shots.map((s) => ({ ref: s.ref, a: Number(s.start_s), b: Math.min(Number(s.end_s ?? info.duration), info.duration), pseudo: false }))
+    ? shots.filter((s) => Number(s.start_s) < info.duration - 0.05).map((s) => ({ ref: s.ref, a: Number(s.start_s), b: Math.min(Number(s.end_s ?? info.duration), info.duration), pseudo: false }))
     : Array.from({ length: Math.ceil(info.duration / 2) }, (_, i) => ({ ref: `w${i + 1}`, a: i * 2, b: Math.min((i + 1) * 2, info.duration), pseudo: true }));
 
   const tmp = await mkdtemp(join(tmpdir(), "holdup-pkg-"));
@@ -53,7 +61,7 @@ export async function extractPackage(versionId: string, opts: ExtractOptions = {
     for (const w of windows) {
       const mid = (w.a + w.b) / 2;
       const f = join(tmp, `rep_${w.ref}.jpg`);
-      await frameAt(src, mid, f);
+      if (!(await frameAt(src, mid, f))) { warnings.push(`No frame at ${mid.toFixed(2)} s (shot ${w.ref})`); continue; }
       repFrames.push(f);
       await addAsset(content.code, f, { kind: "frame", timestamp_s: mid, shot_ref: w.ref, meta: { role: "shot_representative", pseudo_shot: w.pseudo, shot_start_s: w.a, shot_end_s: w.b } }, versionId);
       counts.frame++;
@@ -64,7 +72,7 @@ export async function extractPackage(versionId: string, opts: ExtractOptions = {
       for (let i = 0; i < samples; i++) {
         const t = w.a + interval * (i + 0.5);
         const mf = join(tmp, `mot_${w.ref}_${i}.jpg`);
-        await frameAt(src, t, mf, 360);
+        if (!(await frameAt(src, t, mf, 360))) continue;
         await addAsset(content.code, mf, { kind: "motion_frames", timestamp_s: t, sampling_interval_s: interval, shot_ref: w.ref, meta: { index: i, of: samples, shot_start_s: w.a, shot_end_s: w.b } }, versionId);
         counts.motion_frames++;
       }
@@ -111,8 +119,8 @@ export async function extractPackage(versionId: string, opts: ExtractOptions = {
       await addAsset(content.code, repFrames[0], { kind: "thumbnail", timestamp_s: (windows[0]!.a + windows[0]!.b) / 2, meta: { role: "candidate", note: "first-shot frame; Shorts feed shows no thumbnail" } }, versionId);
       counts.thumbnail++;
     }
-    await audit("system", "package.extracted", "content_version", versionId, { counts, duration: info.duration });
-    return { counts, duration: info.duration, width: info.width, height: info.height };
+    await audit("system", "package.extracted", "content_version", versionId, { counts, duration: info.duration, warnings });
+    return { counts, duration: info.duration, width: info.width, height: info.height, warnings };
   } finally {
     await rm(tmp, { recursive: true, force: true });
   }

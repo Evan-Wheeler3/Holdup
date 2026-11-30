@@ -13,14 +13,14 @@ const hourBucket = (h: number | null) => (h == null ? "unknown" : h < 6 ? "00–
  */
 export async function patternReport(opts: { platform: string; metric: string; ageHours: number }) {
   const pubs = await many<any>(db(), `SELECT p.id, p.title, p.published_at, c.code, c.category, c.topic, c.hook_type, c.narration_style, c.animation_style, c.playbook_version, c.duration_seconds, c.origin,
-      extract(hour from p.published_at AT TIME ZONE 'America/New_York')::int hour
+      extract(hour from p.published_at AT TIME ZONE 'America/New_York')::int AS publish_hour
     FROM publications p JOIN content c ON c.id=p.content_id WHERE p.platform=$1 AND p.status IN ('published','imported') AND p.data_mode='production'`, [opts.platform]);
   const rows: any[] = [];
   const skipped: string[] = [];
   for (const p of pubs) {
     const v = await metricAtAge(p.id, opts.metric, opts.ageHours);
     if (!v) { skipped.push(p.code); continue; }
-    rows.push({ ...p, value: v.value, method: v.method, duration_bucket: durationBucket(p.duration_seconds), publish_hour_bucket: hourBucket(p.hour) });
+    rows.push({ ...p, value: v.value, method: v.method, duration_bucket: durationBucket(p.duration_seconds), publish_hour_bucket: hourBucket(p.publish_hour) });
   }
   const values = rows.map((r) => r.value);
   const med = median(values);

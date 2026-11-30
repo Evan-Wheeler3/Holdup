@@ -32,7 +32,7 @@ export class MockAdapter implements PlatformAdapter {
   async exchangeCode(): Promise<DiscoveredAccount[]> {
     return [{ externalAccountId: "mock-channel-1", displayName: "Mock Channel", handle: "@mock", credentials: { access_token: "mock-token" } }];
   }
-  async listContent() { return []; }
+  async listContent(_ctx?: AdapterContext): Promise<import("../types.js").DiscoveredVideo[]> { return []; }
   async publish(_ctx: AdapterContext, req: PublishRequest, onProgress: (p: PublishProgress) => Promise<void>): Promise<PublishResult> {
     await onProgress({ phase: "starting" });
     if (this.failNextPublish) { const e = this.failNextPublish; this.failNextPublish = null; throw e; }

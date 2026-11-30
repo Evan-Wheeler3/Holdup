@@ -98,7 +98,7 @@ export function detect(series: TimedPoint[], duration: number, granularity: stri
 /** Attach production context (narration, shot, frames, events) around each finding and suggest factors to examine. */
 export async function attachContext(contentId: string, findings: Finding[]): Promise<Finding[]> {
   const events = await many<{ kind: string; start_s: number; end_s: number | null; label: string | null; ref: string | null }>(db(),
-    `SELECT kind, start_s, end_s, label, ref FROM timeline_events WHERE content_id=$1 ORDER BY start_s`, [contentId]);
+    `SELECT kind, start_s, end_s, label, ref FROM timeline_events WHERE content_id=$1 ORDER BY start_s, id`, [contentId]);
   const frames = await many<{ id: string; kind: string; timestamp_s: number; storage_key: string }>(db(),
     `SELECT id, kind, timestamp_s, storage_key FROM assets WHERE content_id=$1 AND kind IN ('frame','motion_frames') AND timestamp_s IS NOT NULL ORDER BY timestamp_s`, [contentId]);
   const words = events.filter((e) => e.kind === "word");

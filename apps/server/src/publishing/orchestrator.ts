@@ -4,7 +4,8 @@ import { contextFor, getAccount } from "../auth/accounts.js";
 import { db, maybeOne, one } from "../db/pool.js";
 import { enqueue, PermanentJobError, RetryLaterError } from "../jobs/queue.js";
 import { audit } from "../lib/audit.js";
-import { isPublishingPaused } from "../lib/settings.js";
+import { getSetting, isPublishingPaused } from "../lib/settings.js";
+import { config } from "../config.js";
 import { pathForKey, sha256File } from "../storage/store.js";
 import { sendOwnerNotice } from "../approvals/notify.js";
 import { scheduleSnapshots } from "../analytics/collector.js";
@@ -53,6 +54,24 @@ export async function runPublication(publicationId: string, http: HttpClient = f
   }
   if (!pub.account_id) throw new PermanentJobError(`No connected ${pub.platform} account`);
   const { filePath, bytes } = await assertAuthorized(pub);
+
+  // Manual-publish mode (e.g. YouTube before the API audit): never call the upload API; send the owner an upload pack.
+  const manual = await getSetting<string[]>("manual_publish_platforms", ["youtube"]);
+  if (manual.includes(pub.platform)) {
+    if ((pub as any).metadata?.awaiting_manual_upload) return { awaiting_manual_upload: true };
+    await db().query(`UPDATE publications SET status='queued', metadata=metadata || '{"awaiting_manual_upload": true}', updated_at=now() WHERE id=$1`, [pub.id]);
+    await event(pub.id, "awaiting_manual_upload", {});
+    const asset = await maybeOne<{ id: string }>(db(), `SELECT id FROM assets WHERE version_id=$1 AND kind='render'`, [pub.version_id]);
+    await sendOwnerNotice(`Upload manually: ${pub.title} → ${pub.platform}`, [
+      `Approved. ${pub.platform} is in manual-publish mode (API uploads are not yet allowed to be public), so please upload it yourself:`,
+      ``, asset ? `Download (sign in to the dashboard first): ${config().PUBLIC_BASE_URL}/api/assets/${asset.id}/file` : `Download from the dashboard content page`,
+      `Title: ${pub.title}`, `Description:\n${pub.description ?? ""}`, `Hashtags: ${(pub.hashtags ?? []).join(" ")}`,
+      `AI-content disclosure: ${pub.ai_disclosure === null ? "platform default" : pub.ai_disclosure ? "YES (tick the altered/synthetic content box)" : "no"}`,
+      pub.scheduled_for ? `Schedule for: ${new Date(pub.scheduled_for).toUTCString()}` : `Publish: now`,
+      ``, `Use the exact title: the platform links your upload to this approval automatically (checked every 6 h).`,
+    ].join("\n")).catch(() => {});
+    return { awaiting_manual_upload: true };
+  }
 
   const account = await getAccount(pub.account_id);
   const adapter = getAdapter(pub.platform);

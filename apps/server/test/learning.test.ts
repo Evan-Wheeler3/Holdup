@@ -56,3 +56,21 @@ describe("experiments", () => {
     expect(looks).toBe(1);
   });
 });
+
+describe("pattern report", () => {
+  it("groups videos at equal age and flags small groups", async () => {
+    const { patternReport } = await import("../src/learning/patterns.js");
+    const acc = (await db().query(`INSERT INTO platform_accounts (platform, external_account_id, display_name) VALUES ('youtube', $1, 'p') RETURNING id`, [uniq("pat")])).rows[0];
+    for (let i = 0; i < 6; i++) {
+      const c = await registerContent({ story_id: uniq("pat"), working_title: `p${i}`, category: i < 3 ? "history" : "science", duration_seconds: 50 }, "test");
+      const p = (await db().query(`INSERT INTO publications (content_id, platform, account_id, status, idempotency_key, platform_video_id, title, published_at) VALUES ($1,'youtube',$2,'imported',$3,$3,'t', now() - interval '10 days') RETURNING id`, [c.id, acc.id, uniq("v")])).rows[0];
+      for (let d = 0; d < 8; d++) await db().query(`INSERT INTO video_daily_metrics (publication_id, day, metrics, source) VALUES ($1, (now() - interval '10 days')::date + $2::int, $3, 'api')`, [p.id, d, { views: (i + 1) * 100 }]);
+    }
+    const r = await patternReport({ platform: "youtube", metric: "views", ageHours: 168 });
+    expect(r.n).toBeGreaterThanOrEqual(6);
+    const cat = r.groups.category!;
+    expect(cat.find((g) => g.value === "science")!.median).toBeGreaterThan(cat.find((g) => g.value === "history")!.median);
+    expect(cat.every((g) => g.sufficient === g.n >= 5)).toBe(true);
+    expect(r.caveats.join(" ")).toMatch(/correlation, not causation/);
+  });
+});

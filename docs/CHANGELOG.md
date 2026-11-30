@@ -1,0 +1,32 @@
+# Changelog
+
+## 2026-11-30 — Session 1: Phase 0 complete, Phases 1–2 built (not yet live)
+### Added
+- Monorepo (`apps/server`, `apps/web`, `packages/mcp`, `packages/contract`), Postgres schema (migrations 001–003), docs set + traceability.
+- Durable job queue, time-bucket scheduler, worker with timeouts and lease recovery.
+- Platform adapters: YouTube (Data + Analytics API, resumable upload, scheduling, AI-disclosure field, retention, counters), Facebook Reels (3-phase upload, scheduling, lifetime insights), Mock (dev/test only), planned Instagram/TikTok/Snapchat with explicit "unsupported" capabilities.
+- OAuth connect flows with AES-256-GCM token storage and refresh/needs-reauth handling.
+- Content library: master records, render versions by checksum, script revisions, sources, timelines, automatic visual package extraction (ffmpeg).
+- Email review workflow: review email (attachment ≤18 MB + secure link), strict reply parser, DMARC/DKIM sender auth, replay/expiry/version safeguards, GET-safe review page, revision tasks, confirmation emails.
+- Publishing orchestrator: re-verification + checksum re-hash before upload, emergency pause, partial success, independent retries, reconciliation, **manual-publish mode for YouTube until the API audit passes** with automatic linking.
+- Analytics: snapshots at 14 configurable offsets (append-only, delayed/unchanged/error rows), daily sweep (daily series, retention, channel metrics, long-term snapshots), discovery/backfill, Windsor.ai bootstrap importer.
+- Diagnostics: retention ↔ timeline alignment with context and candidate factors.
+- Learning: observations, hypotheses, experiments (balanced randomization, rank test, peeking guard, equal-age metrics), versioned rules + playbooks with locked brand/safety rules, proposals, rollback, pattern report, knowledge base seeded with verified findings.
+- Monetization (verified YPP requirements incl. 1 Feb 2027 changes), revenue scenarios (hypothetical), business summary.
+- MCP server with 26 tools; `register-cli.ts`; story-folder reader tested on real Vasa files.
+- React dashboard: Overview, Videos & comparisons, Video analysis (synced player/retention/transcript/shots/frames), Library, Approvals & publishing, Monetization, Business, Rules & experiments, Integrations & health; mobile layout.
+- Docker/compose deployment with nightly backups.
+
+### Fixed during verification
+- Identical frames at different timestamps were collapsed by checksum de-duplication (hid static-shot evidence) → uniqueness now includes timestamp.
+- Package extraction crashed when the shot list was longer than the render → clamps and reports a timeline/render mismatch warning.
+- Pattern report SQL used a reserved alias (`hour`) → 500 on the comparisons page.
+- Video page showed frames from superseded render versions; retention axis clipped labels; tied word timestamps could reorder.
+
+### Verified
+- 67 server tests + 2 MCP tests passing; typecheck clean; dashboard builds.
+- Live stdio MCP session against a running server (see TESTING.md).
+- Screenshots of Overview, Video analysis, Monetization, mobile Overview reviewed.
+
+### Not verified / not done
+- No live platform calls (no OAuth apps yet); no real email delivery; Windsor.ai export attempts failed (trial limited to 30 days; three empty-error failures) — no real channel data imported.

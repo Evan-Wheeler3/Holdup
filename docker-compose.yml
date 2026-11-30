@@ -1,0 +1,25 @@
+# Single always-on box: Postgres + API/worker + nightly backups.
+# Put a TLS reverse proxy (e.g. Caddy) in front so PUBLIC_BASE_URL is https and reachable from your phone.
+services:
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    environment: { POSTGRES_USER: holdup, POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}", POSTGRES_DB: holdup }
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck: { test: ["CMD", "pg_isready", "-U", "holdup"], interval: 10s, retries: 5 }
+  app:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    depends_on: { db: { condition: service_healthy } }
+    ports: ["127.0.0.1:8787:8787"]
+    volumes: [storage:/data/storage]
+  backup:
+    image: postgres:16
+    restart: unless-stopped
+    environment: { PGPASSWORD: "${POSTGRES_PASSWORD}" }
+    volumes: [backups:/backups]
+    # One compressed dump per day, 14 days kept.
+    entrypoint: ["sh", "-c", "while true; do pg_dump -h db -U holdup holdup | gzip > /backups/holdup-$$(date +%F).sql.gz; find /backups -name 'holdup-*.sql.gz' -mtime +14 -delete; sleep 86400; done"]
+    depends_on: { db: { condition: service_healthy } }
+volumes: { pgdata: {}, storage: {}, backups: {} }

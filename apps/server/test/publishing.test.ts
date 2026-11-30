@@ -123,3 +123,26 @@ describe("analytics snapshots", () => {
     expect(await scheduleSnapshots(pubs[0]!.id, at)).toBe(0);
   });
 });
+
+describe("manual-publish mode (YouTube before API audit)", () => {
+  it("does not call the upload API, emails an upload pack, and discovery links the manual upload", async () => {
+    const { sentForTests } = await import("../src/notify/mailer.js");
+    const { discoverContent } = await import("../src/analytics/collector.js");
+    await setSetting("manual_publish_platforms", ["youtube"], "test");
+    try {
+      const { pubs } = await approved(["youtube"]);
+      const id = pubs[0]!.id;
+      sentForTests.length = 0;
+      expect(await runPublication(id)).toEqual({ awaiting_manual_upload: true });
+      await runPublication(id); // idempotent: no second email
+      expect(platforms.yt.published.length).toBe(0);
+      expect(sentForTests.filter((m) => m.subject.includes("Upload manually")).length).toBe(1);
+      // Owner uploads with the exact title; discovery finds it on the channel.
+      platforms.yt.listContent = async () => [{ platformVideoId: "manual123", title: "t", publishedAt: new Date().toISOString(), url: "https://youtube.com/shorts/manual123" }];
+      await discoverContent();
+      const p = await pubRow(id);
+      expect(p.status).toBe("published");
+      expect(p.platform_video_id).toBe("manual123");
+    } finally { await setSetting("manual_publish_platforms", [], "test"); }
+  });
+});
