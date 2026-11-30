@@ -1,0 +1,13 @@
+node_modules/
+dist/
+.env
+.env.*
+!.env.example
+storage/
+*.log
+coverage/
+.DS_Store
+# never commit credentials or private voice samples
+secrets/
+*.pem
+voice-samples-private/

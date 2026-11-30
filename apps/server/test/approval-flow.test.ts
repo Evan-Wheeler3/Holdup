@@ -1,0 +1,122 @@
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { processInbound } from "../src/approvals/inbound.js";
+import { sendReviewEmail } from "../src/approvals/notify.js";
+import { applyDecision, createApproval } from "../src/approvals/service.js";
+import { registerContent, registerRender } from "../src/content/service.js";
+import { closeDb, db } from "../src/db/pool.js";
+import { sentForTests } from "../src/notify/mailer.js";
+import { disconnectAll, mockPlatforms, ready, testVideo, uniq } from "./helpers.js";
+
+const AUTH_OK = ["mx.google.com; dkim=pass header.i=@example.com; spf=pass; dmarc=pass header.from=example.com"];
+const proposal = {
+  platforms: {
+    youtube: { title: "The Warship That Sailed for Twenty Minutes", description: "A true story.", hashtags: ["#shorts", "#history"], ai_disclosure: false },
+    facebook: { title: "The Warship That Sailed for Twenty Minutes", description: "A true story.", hashtags: ["#history"], ai_disclosure: false },
+  },
+};
+
+async function freshContent(video = testVideo("flow-a", 4, "red")) {
+  const c = await registerContent({ story_id: uniq("vasa"), working_title: "Vasa" }, "test");
+  await registerRender(c.code, video, "test", { durationSeconds: 4 });
+  return c;
+}
+const reply = (code: string, text: string, opts: Partial<{ from: string; auth: string[]; id: string }> = {}) =>
+  processInbound({ messageId: opts.id ?? `<${uniq("m")}@example.com>`, from: opts.from ?? "owner@example.com", subject: `Re: ${code}`, text, authResults: opts.auth ?? AUTH_OK });
+
+beforeAll(ready);
+beforeEach(async () => { await disconnectAll(); await mockPlatforms(); });
+afterAll(closeDb);
+
+describe("approval workflow", () => {
+  it("creates a request tied to the exact render checksum and emails the owner", async () => {
+    const c = await freshContent();
+    const { approval, token } = await createApproval(c.code, proposal, "test");
+    expect(approval.code).toMatch(/^HU-[A-Z0-9]{4}-[A-Z0-9]{4}$/);
+    expect(approval.render_sha256).toHaveLength(64);
+    sentForTests.length = 0;
+    await sendReviewEmail(approval.id, token);
+    const mail = sentForTests.at(-1)!;
+    expect(mail.to).toBe("owner@example.com");
+    expect(mail.text).toContain(`APPROVE ${approval.code}`);
+    expect(mail.text).toContain("Duration: 4.0 s");
+    expect(mail.text).toContain("/review/");
+    expect(mail.text).not.toMatch(/access_token|refresh_token/);
+    expect(mail.attachments?.length).toBe(1);
+  });
+
+  it("APPROVE by authenticated email creates one publication per platform and queues publishing", async () => {
+    const c = await freshContent();
+    const { approval } = await createApproval(c.code, proposal, "test");
+    expect(await reply(approval.code, `APPROVE ${approval.code}`)).toBe("applied: approved");
+    const pubs = (await db().query(`SELECT platform, status FROM publications WHERE approval_id=$1 ORDER BY platform`, [approval.id])).rows;
+    expect(pubs.map((p) => p.platform)).toEqual(["facebook", "youtube"]);
+    const jobs = (await db().query(`SELECT count(*)::int n FROM jobs WHERE type='publish.run' AND payload->>'publicationId' = ANY($1)`, [pubs.length ? (await db().query(`SELECT array_agg(id::text) a FROM publications WHERE approval_id=$1`, [approval.id])).rows[0].a : []])).rows[0];
+    expect(jobs.n).toBe(2);
+  });
+
+  it("APPROVE … YOUTUBE ONLY publishes only YouTube", async () => {
+    const c = await freshContent();
+    const { approval } = await createApproval(c.code, proposal, "test");
+    await reply(approval.code, `APPROVE ${approval.code} YOUTUBE ONLY`);
+    const pubs = (await db().query(`SELECT platform FROM publications WHERE approval_id=$1`, [approval.id])).rows;
+    expect(pubs.map((p) => p.platform)).toEqual(["youtube"]);
+  });
+
+  it("rejects replays, other senders, failed authentication and ambiguous replies", async () => {
+    const c = await freshContent();
+    const { approval } = await createApproval(c.code, proposal, "test");
+    expect(await reply(approval.code, `APPROVE ${approval.code}`, { from: "attacker@example.com" })).toMatch(/sender not owner/);
+    expect(await reply(approval.code, `APPROVE ${approval.code}`, { auth: ["mx.google.com; dkim=fail; spf=fail; dmarc=fail"] })).toMatch(/rejected/);
+    expect(await reply(approval.code, `Looks great, go ahead`)).toMatch(/clarification/);
+    let status = (await db().query(`SELECT status FROM approval_requests WHERE id=$1`, [approval.id])).rows[0].status;
+    expect(status).toBe("pending");
+    const id = `<${uniq("replay")}@example.com>`;
+    expect(await reply(approval.code, `HOLD ${approval.code}`, { id })).toBe("applied: held");
+    expect(await reply(approval.code, `APPROVE ${approval.code}`, { id })).toBe("not applied: rejected_replay");
+    status = (await db().query(`SELECT status FROM approval_requests WHERE id=$1`, [approval.id])).rows[0].status;
+    expect(status).toBe("held");
+    // Held → can still be approved with a new message.
+    expect(await reply(approval.code, `APPROVE ${approval.code}`)).toBe("applied: approved");
+    // A second approval of a decided request does nothing.
+    expect(await reply(approval.code, `APPROVE ${approval.code}`)).toBe("not applied: rejected_state");
+    const n = (await db().query(`SELECT count(*)::int n FROM publications WHERE content_id=$1`, [c.id])).rows[0].n;
+    expect(n).toBe(2);
+  });
+
+  it("expired approvals cannot be used", async () => {
+    const c = await freshContent();
+    const { approval } = await createApproval(c.code, proposal, "test");
+    await db().query(`UPDATE approval_requests SET expires_at=now() - interval '1 minute' WHERE id=$1`, [approval.id]);
+    expect(await reply(approval.code, `APPROVE ${approval.code}`)).toBe("not applied: rejected_expired");
+  });
+
+  it("a new render supersedes the pending approval (re-approval required)", async () => {
+    const c = await freshContent(testVideo("flow-b", 4, "blue"));
+    const { approval } = await createApproval(c.code, proposal, "test");
+    await registerRender(c.code, testVideo("flow-c", 4, "green"), "test");
+    expect(await reply(approval.code, `APPROVE ${approval.code}`)).toBe("not applied: rejected_state");
+    const s = (await db().query(`SELECT status FROM approval_requests WHERE id=$1`, [approval.id])).rows[0].status;
+    expect(s).toBe("superseded");
+  });
+
+  it("REVISE records the task and says it has NOT been executed", async () => {
+    const c = await freshContent();
+    const { approval } = await createApproval(c.code, proposal, "test");
+    const out = await applyDecision({ action: "revise", code: approval.code, instructions: "Shorter hook" }, { channel: "email", actor: "owner@example.com" });
+    expect(out.applied).toBe(true);
+    if (out.applied) expect(out.message).toMatch(/NOT been made yet/);
+    const t = (await db().query(`SELECT status, instructions FROM revision_tasks WHERE approval_id=$1`, [approval.id])).rows[0];
+    expect(t).toEqual({ status: "queued", instructions: "Shorter hook" });
+  });
+
+  it("a platform outside the proposal needs clarification", async () => {
+    const c = await freshContent();
+    const { approval } = await createApproval(c.code, { platforms: { youtube: proposal.platforms.youtube } }, "test");
+    expect(await reply(approval.code, `APPROVE ${approval.code} FACEBOOK ONLY`)).toBe("not applied: needs_clarification");
+  });
+
+  it("refuses to create an approval without a render", async () => {
+    const c = await registerContent({ story_id: uniq("norender"), working_title: "x" }, "test");
+    await expect(createApproval(c.code, proposal, "test")).rejects.toThrow(/No rendered version/);
+  });
+});
