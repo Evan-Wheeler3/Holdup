@@ -81,3 +81,19 @@ describe("seeded configuration", () => {
     expect(r.n).toBe(1);
   });
 });
+
+describe("owner preferences (migration 005)", () => {
+  it("serves the captions rule and the no-AI-label rule to Claude, with Central time and YouTube-only defaults", async () => {
+    const { getSetting } = await import("../src/lib/settings.js");
+    const edit = await activeRules({ stage: "edit" });
+    const cap = edit.rules.find((r) => r.id === "R-CREA-004")!;
+    expect(cap.version).toBe(2);
+    expect(cap.description).toMatch(/highlighted as it is spoken/);
+    const pub = await activeRules({ stage: "publish" });
+    expect(pub.rules.find((r) => r.id === "R-SAFE-003")!.description).toMatch(/Do not set the AI/);
+    expect(await getSetting("timezone", "")).toBe("America/Chicago");
+    expect(await getSetting("default_platforms", [])).toEqual(["youtube"]);
+    const { tzLabel } = await import("../src/learning/patterns.js");
+    expect(tzLabel("America/Chicago")).toBe("CT");
+  });
+});

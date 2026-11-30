@@ -38,6 +38,7 @@ const schema = z.object({
   // Domain(s) whose Authentication-Results we trust (the receiving mail provider, e.g. mx.google.com)
   IMAP_TRUSTED_AUTHSERV: z.string().default("mx.google.com"),
 
+  EMAIL_ATTACH_LIMIT_BYTES: z.coerce.number().default(18 * 1024 * 1024),
   WORKER_ENABLED: bool,
   ENABLE_MOCK_ADAPTERS: bool,
 });

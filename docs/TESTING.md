@@ -4,7 +4,7 @@
 ```bash
 # Postgres reachable at TEST_DATABASE_URL (default postgres://postgres@localhost:5432/holdup_test).
 # The suite DROPs and recreates the public schema — it refuses any database whose name doesn't end in _test.
-pnpm --filter @holdup/server test     # 11 files, 69 tests (2026-11-30)
+pnpm --filter @holdup/server test     # 11 files, 73 tests (2026-11-30)
 pnpm --filter @holdup/mcp test        # story reader against real Vasa files
 pnpm -r typecheck && pnpm --filter @holdup/web build
 ```

@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Keeps Hold Up Studio running on your Mac: starts at login, restarts if it crashes.
+  Install:  bash ops/mac/install.sh   (it fills in the paths below and loads this file)
+  Logs:     ~/Library/Logs/holdup-studio.log
+-->
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>com.holdup.studio</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/bin/bash</string>
+    <string>-lc</string>
+    <string>cd "__REPO__" &amp;&amp; set -a &amp;&amp; source .env &amp;&amp; set +a &amp;&amp; exec pnpm --filter @holdup/server start</string>
+  </array>
+  <key>RunAtLoad</key><true/>
+  <key>KeepAlive</key><true/>
+  <key>StandardOutPath</key><string>__HOME__/Library/Logs/holdup-studio.log</string>
+  <key>StandardErrorPath</key><string>__HOME__/Library/Logs/holdup-studio.log</string>
+</dict>
+</plist>

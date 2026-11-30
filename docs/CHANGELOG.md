@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-11-30 — Owner decisions applied
+- YouTube only (Facebook deferred); no AI label by default (server-side default); captions with highlighted spoken words (R-CREA-004 v2, playbook v2); Central time everywhere (emails, review page, publish-hour buckets now labelled CT).
+- Runs on the owner's Mac: `ops/mac/install.sh` + launchd plist. Review emails attach a phone-sized preview when the render exceeds the mail limit; review links are omitted when the server isn't publicly reachable (reply-to-approve still works).
+- Health page: Facebook shown as deferred; new "public review links" check.
+- 73 server tests passing (new: preview attachment, link omission, AI default, Central-time buckets, captions rule served to Claude).
+
 ## 2026-11-30 — Session 1: Phase 0 complete, Phases 1–2 built (not yet live)
 ### Added
 - Monorepo (`apps/server`, `apps/web`, `packages/mcp`, `packages/contract`), Postgres schema (migrations 001–003), docs set + traceability.

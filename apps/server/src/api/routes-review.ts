@@ -5,6 +5,8 @@ import type { Command } from "../approvals/parser.js";
 import { db, maybeOne, one } from "../db/pool.js";
 import { pathForKey } from "../storage/store.js";
 import { streamFile } from "./stream.js";
+import { formatWhen } from "../approvals/notify.js";
+import { getSetting } from "../lib/settings.js";
 
 const esc = (s: unknown) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 
@@ -32,7 +34,7 @@ async function load(code: string, token: string) {
   return { a, content, version };
 }
 
-function render(a: ApprovalRow, content: any, version: any, token: string, flash?: string) {
+function render(a: ApprovalRow, content: any, version: any, token: string, flash?: string, tz = "America/Chicago") {
   const p = a.proposal;
   const live = ["pending", "held"].includes(a.status) && new Date(a.expires_at) > new Date();
   const platforms = Object.keys(p.platforms);
@@ -55,11 +57,11 @@ function render(a: ApprovalRow, content: any, version: any, token: string, flash
     <h1>${esc(content.final_title ?? content.working_title)}</h1>
     <div class="muted">${esc(content.code)} · render v${esc(version.version_no)} · ${version.duration_seconds ? Number(version.duration_seconds).toFixed(1) + " s" : ""} · ID <code>${esc(a.code)}</code></div>
     <video controls playsinline preload="metadata" src="/review/${esc(a.code)}/video?t=${encodeURIComponent(token)}"></video>
-    <div class="card"><h3>Schedule</h3>${p.publish_at ? esc(new Date(p.publish_at).toUTCString()) : "Immediately after approval"}</div>
+    <div class="card"><h3>Schedule</h3>${esc(formatWhen(p.publish_at, tz))}</div>
     ${meta}
     ${p.notes ? `<div class="card"><h3>Notes</h3>${esc(p.notes)}</div>` : ""}
     ${controls}
-    <p class="muted">Expires ${esc(new Date(a.expires_at).toUTCString())}. Viewing this page changes nothing; only the buttons do.</p>`);
+    <p class="muted">Expires ${esc(formatWhen(new Date(a.expires_at).toISOString(), tz))}. Viewing this page changes nothing; only the buttons do.</p>`);
 }
 
 export async function registerReviewRoutes(app: FastifyInstance) {
@@ -69,7 +71,7 @@ export async function registerReviewRoutes(app: FastifyInstance) {
     const d = await load(code, t);
     reply.header("content-type", "text/html; charset=utf-8").header("cache-control", "no-store");
     if (!d) return reply.status(404).send(page("Not found", "<h1>Link not valid</h1><p>This review link is invalid or has been replaced.</p>"));
-    return render(d.a, d.content, d.version, t);
+    return render(d.a, d.content, d.version, t, undefined, await getSetting<string>("timezone", "America/Chicago"));
   });
 
   app.get("/review/:code/video", async (req, reply) => {
@@ -96,6 +98,6 @@ export async function registerReviewRoutes(app: FastifyInstance) {
     else cmd = { action: "hold", code };
     const out = await applyDecision(cmd, { channel: "link", actor: "owner (review link)", rawExcerpt: b.action });
     const fresh = await load(code, b.t);
-    return render(fresh!.a, fresh!.content, fresh!.version, b.t, out.message);
+    return render(fresh!.a, fresh!.content, fresh!.version, b.t, out.message, await getSetting<string>("timezone", "America/Chicago"));
   });
 }

@@ -4,6 +4,7 @@ import { config } from "../config.js";
 import { db, many, maybeOne } from "../db/pool.js";
 import { activeExperiments } from "../learning/experiments.js";
 import { getSetting } from "../lib/settings.js";
+import { linkReachable } from "../approvals/notify.js";
 
 export const RANGES: Record<string, number | null> = { "24h": 1, "7d": 7, "30d": 30, "90d": 90, "365d": 365, lifetime: null };
 
@@ -65,7 +66,7 @@ export async function overview(range = "30d", opts: { from?: string; to?: string
 export async function videoTable(opts: { platform?: string; includeMock?: boolean; sort?: string; limit?: number } = {}) {
   return many(db(), `SELECT p.id publication_id, p.platform, p.title, p.public_url, p.published_at, p.status, c.id content_id, c.code, c.category, c.topic, c.hook_type,
       c.narration_style, c.animation_style, c.duration_seconds, c.playbook_version, c.origin,
-      extract(hour from p.published_at AT TIME ZONE 'America/New_York')::int publish_hour_et, extract(dow from p.published_at)::int publish_dow,
+      extract(hour from p.published_at AT TIME ZONE $4)::int publish_hour_local, extract(dow from p.published_at AT TIME ZONE $4)::int publish_dow,
       (SELECT jsonb_object_agg(k, v) FROM (SELECT k, sum((d.metrics->>k)::numeric) v FROM video_daily_metrics d, jsonb_object_keys(d.metrics) k
          WHERE d.publication_id=p.id AND k NOT IN ('avg_view_duration_s','avg_pct_viewed') GROUP BY k) t) daily_totals,
       (SELECT avg((d.metrics->>'avg_pct_viewed')::numeric) FROM video_daily_metrics d WHERE d.publication_id=p.id AND d.metrics ? 'avg_pct_viewed') avg_pct_viewed,
@@ -73,7 +74,7 @@ export async function videoTable(opts: { platform?: string; includeMock?: boolea
       (SELECT string_agg(e.code || ':' || ea.arm, ',') FROM experiment_assignments ea JOIN experiments e ON e.id=ea.experiment_id WHERE ea.content_id=c.id) experiments
     FROM publications p JOIN content c ON c.id=p.content_id
     WHERE p.status IN ('published','imported') AND ($1::text IS NULL OR p.platform=$1) AND ($2 OR p.data_mode='production')
-    ORDER BY p.published_at DESC NULLS LAST LIMIT $3`, [opts.platform ?? null, opts.includeMock ?? false, opts.limit ?? 500]);
+    ORDER BY p.published_at DESC NULLS LAST LIMIT $3`, [opts.platform ?? null, opts.includeMock ?? false, opts.limit ?? 500, await getSetting<string>("timezone", "America/Chicago")]);
 }
 
 export async function health() {
@@ -83,10 +84,14 @@ export async function health() {
   const dead = await many(db(), `SELECT id, type, last_error, updated_at FROM jobs WHERE status='dead' ORDER BY updated_at DESC LIMIT 20`);
   const lastTick = await maybeOne<{ at: Date }>(db(), `SELECT max(created_at) at FROM jobs WHERE type='mailbox.poll'`);
   const paused = await getSetting<boolean>("publishing_paused", true);
+  const platforms = await getSetting<string[]>("default_platforms", ["youtube"]);
   const checks = [
     { key: "publishing_pause", ok: !paused, detail: paused ? "Publishing is PAUSED (emergency stop)" : "Publishing enabled" },
     { key: "youtube_oauth_app", ok: Boolean(c.GOOGLE_CLIENT_ID && c.GOOGLE_CLIENT_SECRET), detail: "GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET" },
-    { key: "meta_app", ok: Boolean(c.META_APP_ID && c.META_APP_SECRET), detail: "META_APP_ID / META_APP_SECRET" },
+    platforms.includes("facebook")
+      ? { key: "meta_app", ok: Boolean(c.META_APP_ID && c.META_APP_SECRET), detail: "META_APP_ID / META_APP_SECRET" }
+      : { key: "meta_app", ok: true, detail: "Facebook deferred — YouTube only for now (Settings → default_platforms)" },
+    { key: "public_review_links", ok: linkReachable(), detail: linkReachable() ? "Review links reachable from your phone" : "Server not publicly reachable: emails carry the video (or a preview) and you approve by replying — links are omitted" },
     { key: "outbound_email", ok: Boolean(c.SMTP_URL), detail: c.SMTP_URL ? "SMTP configured" : "No SMTP_URL — emails go to storage/outbox (NOT delivered)" },
     { key: "inbound_email", ok: Boolean(c.IMAP_HOST && c.IMAP_USER && c.IMAP_PASSWORD), detail: "IMAP mailbox for approval replies" },
     { key: "owner_email", ok: Boolean(c.OWNER_EMAIL), detail: "OWNER_EMAIL (only this sender may approve)" },

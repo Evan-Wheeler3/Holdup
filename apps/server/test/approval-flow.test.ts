@@ -5,6 +5,7 @@ import { applyDecision, createApproval } from "../src/approvals/service.js";
 import { registerContent, registerRender } from "../src/content/service.js";
 import { closeDb, db } from "../src/db/pool.js";
 import { sentForTests } from "../src/notify/mailer.js";
+import { setConfigForTests } from "../src/config.js";
 import { disconnectAll, mockPlatforms, ready, testVideo, uniq } from "./helpers.js";
 
 const AUTH_OK = ["mx.google.com; dkim=pass header.i=@example.com; spf=pass; dmarc=pass header.from=example.com"];
@@ -29,6 +30,7 @@ afterAll(closeDb);
 
 describe("approval workflow", () => {
   it("creates a request tied to the exact render checksum and emails the owner", async () => {
+    setConfigForTests({ PUBLIC_BASE_URL: "https://studio.example.com" });
     const c = await freshContent();
     const { approval, token } = await createApproval(c.code, proposal, "test");
     expect(approval.code).toMatch(/^HU-[A-Z0-9]{4}-[A-Z0-9]{4}$/);
@@ -42,6 +44,44 @@ describe("approval workflow", () => {
     expect(mail.text).toContain("/review/");
     expect(mail.text).not.toMatch(/access_token|refresh_token/);
     expect(mail.attachments?.length).toBe(1);
+    expect(mail.attachments![0]!.filename).not.toMatch(/preview/);
+    setConfigForTests({ PUBLIC_BASE_URL: "http://localhost:8787" });
+  });
+
+  it("on a non-public server the email omits the link and relies on the attachment + reply", async () => {
+    setConfigForTests({ PUBLIC_BASE_URL: "http://localhost:8787" });
+    const c = await freshContent();
+    const { approval, token } = await createApproval(c.code, proposal, "test");
+    sentForTests.length = 0;
+    await sendReviewEmail(approval.id, token);
+    const mail = sentForTests.at(-1)!;
+    expect(mail.text).not.toContain("/review/");
+    expect(mail.text).toContain(`APPROVE ${approval.code}`);
+    expect(mail.text).toMatch(/CST|CDT/); // expiry shown in the owner's timezone (Central)
+  });
+
+  it("attaches a phone-sized preview when the render is too big to email", async () => {
+    const { execFileSync } = await import("node:child_process");
+    const big = "/tmp/holdup-test-media/big.mp4";
+    execFileSync("ffmpeg", ["-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=s=1080x1920:d=3:r=30", "-c:v", "libx264", "-preset", "ultrafast", "-crf", "8", "-pix_fmt", "yuv420p", big]);
+    const { statSync } = await import("node:fs");
+    const size = statSync(big).size;
+    setConfigForTests({ EMAIL_ATTACH_LIMIT_BYTES: Math.floor(size / 3) });
+    try {
+      const c = await freshContent(big);
+      const { approval, token } = await createApproval(c.code, proposal, "test");
+      sentForTests.length = 0;
+      await sendReviewEmail(approval.id, token);
+      const mail = sentForTests.at(-1)!;
+      expect(mail.attachments?.[0]?.filename).toMatch(/-preview\.mp4$/);
+      expect(mail.text).toMatch(/smaller preview copy is attached/);
+    } finally { setConfigForTests({}); }
+  });
+
+  it("applies the owner's default AI-disclosure setting when Claude leaves it unset", async () => {
+    const c = await freshContent();
+    const { approval } = await createApproval(c.code, { platforms: { youtube: { title: "x", description: "", hashtags: [] } } }, "test");
+    expect((approval.proposal.platforms as any).youtube.ai_disclosure).toBe(false);
   });
 
   it("APPROVE by authenticated email creates one publication per platform and queues publishing", async () => {

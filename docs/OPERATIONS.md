@@ -1,6 +1,19 @@
 # Operations
 
-## Run locally (Mac)
+## Run on your Mac (recommended start — no server needed)
+1. `brew install postgresql@16 ffmpeg node pnpm`
+2. Clone this repo, `cp .env.example .env`, and set at least: `DATABASE_URL=postgres://localhost/holdup`,
+   `PUBLIC_BASE_URL=http://localhost:8787`, `CREDENTIALS_KEY` and `APP_SECRET` (`openssl rand -base64 32`),
+   `OWNER_PASSWORD_HASH`, `OWNER_EMAIL`, the Google client ID/secret (BLOCKERS B-06), mail settings (B-05), `WORKER_ENABLED=1`.
+3. `bash ops/mac/install.sh` → runs in the background, starts at login, restarts if it crashes. Dashboard: http://localhost:8787.
+4. Google OAuth redirect URI for this setup: `http://localhost:8787/api/oauth/callback/youtube` (localhost redirects are allowed for web clients).
+
+How it behaves on a Mac:
+- Review emails carry the video itself (or a phone-sized preview copy when the full render is over the email limit); you approve by **replying** from your phone. Review *links* are left out because your phone can't reach `localhost`.
+- While the Mac sleeps, nothing runs; on wake, missed work runs once: reply approvals are processed, due publishing happens, and late analytics snapshots are recorded with the `delayed` flag (never back-filled with invented values).
+- To keep the 1 h / 3 h snapshots on time, set *Prevent automatic sleeping when the display is off* while on the power adapter.
+
+## Run locally (manual)
 ```bash
 brew install postgresql@16 ffmpeg && brew services start postgresql@16
 createdb holdup && createdb holdup_test

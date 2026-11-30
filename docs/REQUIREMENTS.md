@@ -13,7 +13,7 @@ Section numbers refer to the original brief.
 | R-04 | Traceability matrix (§3) | this file | — | Done |
 | R-05 | Modular architecture, TypeScript, relational DB, durable jobs (§4) | `docs/ARCHITECTURE.md`; Postgres; `jobs/queue.ts` | `queue.test.ts` | Done |
 | R-06 | Common adapter interface with explicit capabilities; unsupported not simulated (§4) | `adapters/types.ts`, YouTube, Facebook, planned IG/TikTok/Snap | `adapters.test.ts` (all 14 capabilities declared) | Done |
-| R-07 | Local dev + always-on deployment; not relying on a sleeping Mac (§4) | `docker-compose.yml`, `Dockerfile`, time-bucket scheduler catch-up | `scheduler.test.ts` | Built (host not chosen, B-04) |
+| R-07 | Local dev + always-on deployment; not relying on a sleeping Mac (§4) | `ops/mac/install.sh` (launchd, owner's Mac), `docker-compose.yml` for a server later; time-bucket scheduler catch-up | `scheduler.test.ts` | Built (Mac mode chosen; jobs delayed while it sleeps) |
 | R-08 | Main dashboard KPIs (§5) | `analytics/dashboard.ts overview/home`, `web/pages/Overview.tsx` | `api.test.ts` (auth), manual render | Built (no live data yet) |
 | R-09 | Comparisons by platform/video/category/topic/style/duration/time/hook/narration/rule version/experiment (§5) | `learning/patterns.ts`, `pages/Videos.tsx` | via `learning.test.ts` (partial) | Partial (publish date-of-week and custom range grouping missing) |
 | R-10 | Range presets 24h/7d/30d/90d/annual/lifetime + custom (§5) | `RANGES`, `overview(from,to)` | — | Built (24h shows daily rows with explicit note; custom range API only, no UI picker) |
@@ -25,7 +25,7 @@ Section numbers refer to the original brief.
 | R-16 | Automatic visual package: render, frame per shot, change frames, spaced motion samples with timestamps/intervals, clips, contact sheet, thumbnail, checksums (§6) | `content/package.ts` (auto-queued on render upload) | `package.test.ts` (incl. mismatch) | Done |
 | R-17 | MCP server with the listed tools; targeted retrieval (§7) | `packages/mcp/src/index.ts` (26 tools) | live stdio smoke run (recorded in CHANGELOG) | Built |
 | R-18 | Rules retrieved before every new video (§7) | `start_production` tool; CLAUDE.md + INTEGRATION-CONTRACT instruct it | — | Built (animation repo pipeline doc not yet updated — next action) |
-| R-19 | Review email with title, duration, preview link/attachment, platforms, metadata, schedule, experiments, approval ID, instructions (§8) | `approvals/notify.ts` | `approval-flow.test.ts` | Built (SMTP not configured, B-05) |
+| R-19 | Review email with title, duration, preview link/attachment, platforms, metadata, schedule, experiments, approval ID, instructions (§8) | `approvals/notify.ts` (attachment or phone-sized preview; link only when reachable; Central time) | `approval-flow.test.ts` | Built (SMTP not configured, B-05) |
 | R-20 | Reply commands APPROVE/REJECT/REVISE/HOLD/APPROVE … ONLY (§8) | `approvals/parser.ts` | `parser.test.ts` | Done |
 | R-21 | Secure approval links (§8) | `routes-review.ts` (GET view, POST decide) | `api.test.ts` | Done |
 | R-22 | Approval triggers publishing without opening Claude Code (§8) | `applyDecision` → `publish.run` jobs | `publishing.test.ts` | Built |

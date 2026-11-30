@@ -21,6 +21,8 @@ export const newApprovalCode = () => `HU-${randomCode(4)}-${randomCode(4)}`;
 /** Create an approval request for the content's LATEST rendered version. Returns the one-time link token. */
 export async function createApproval(contentRef: string, proposalInput: z.input<typeof ApprovalProposal>, actor: string) {
   const proposal = ApprovalProposal.parse(proposalInput);
+  const aiDefault = await getSetting<boolean | null>("default_ai_disclosure", null);
+  for (const m of Object.values(proposal.platforms)) if (m && m.ai_disclosure === null) m.ai_disclosure = aiDefault;
   const content = await getContent(contentRef);
   const version = await latestVersion(content.id);
   if (!version?.render_sha256) throw Object.assign(new Error("No rendered version registered for this content; call register_render first."), { statusCode: 409 });
