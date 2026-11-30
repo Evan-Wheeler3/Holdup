@@ -160,3 +160,33 @@ describe("approval workflow", () => {
     await expect(createApproval(c.code, proposal, "test")).rejects.toThrow(/No rendered version/);
   });
 });
+
+describe("single business mailbox (OWNER_EMAIL == IMAP_USER)", () => {
+  const self = "owner@example.com";
+  it("ignores the platform's own emails and auto-replies — no clarification loop", async () => {
+    const c = await freshContent();
+    const { approval, token } = await createApproval(c.code, proposal, "test");
+    sentForTests.length = 0;
+    await sendReviewEmail(approval.id, token);
+    const review = sentForTests.at(-1)!;
+    // The review email itself lists every command; if it were read back as a reply it must be ignored silently.
+    const out = await processInbound({ messageId: `<${uniq("own")}@x>`, from: self, subject: review.subject, text: review.text, authResults: AUTH_OK, headers: Object.fromEntries(Object.entries(review.headers!).map(([k, v]) => [k.toLowerCase(), v])) });
+    expect(out).toBe("ignored: automated/system message");
+    const vacation = await processInbound({ messageId: `<${uniq("vac")}@x>`, from: self, subject: "Out of office", text: `APPROVE ${approval.code}`, authResults: AUTH_OK, headers: { "auto-submitted": "auto-replied" } });
+    expect(vacation).toBe("ignored: automated/system message");
+    expect(sentForTests.length).toBe(1); // nothing new sent
+    expect((await db().query(`SELECT status FROM approval_requests WHERE id=$1`, [approval.id])).rows[0].status).toBe("pending");
+  });
+
+  it("accepts a reply only if it is in the account's own Sent folder", async () => {
+    setConfigForTests({ OWNER_EMAIL: self, IMAP_USER: self });
+    try {
+      const c = await freshContent();
+      const { approval } = await createApproval(c.code, proposal, "test");
+      const spoof = await processInbound({ messageId: `<${uniq("s")}@x>`, from: self, subject: "Re", text: `APPROVE ${approval.code}`, authResults: AUTH_OK, inOwnSentFolder: false });
+      expect(spoof).toMatch(/rejected: not found in the account's Sent folder/);
+      const real = await processInbound({ messageId: `<${uniq("r")}@x>`, from: self, subject: "Re", text: `APPROVE ${approval.code}`, authResults: [], inOwnSentFolder: true });
+      expect(real).toBe("applied: approved");
+    } finally { setConfigForTests({}); }
+  });
+});

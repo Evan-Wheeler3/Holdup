@@ -15,12 +15,15 @@ export interface Mail {
 
 export interface SentMail { messageId: string; transport: "smtp" | "dev_outbox"; path?: string }
 
+/** Marks every email the platform sends, so the inbox poller never treats its own mail as a reply (loop guard). */
+export const SYSTEM_HEADERS = { "Auto-Submitted": "auto-generated", "X-HoldUp-System": "1" };
+
 /** Tests can capture mail here. */
 export const sentForTests: Mail[] = [];
 
 export async function sendMail(m: Mail): Promise<SentMail> {
   const c = config();
-  if (c.NODE_ENV === "test") { sentForTests.push(m); return { messageId: `<test-${sentForTests.length}@holdup.local>`, transport: "dev_outbox" }; }
+  if (c.NODE_ENV === "test") { sentForTests.push({ ...m, headers: { ...SYSTEM_HEADERS, ...(m.headers ?? {}) } }); return { messageId: `<test-${sentForTests.length}@holdup.local>`, transport: "dev_outbox" }; }
   if (!c.SMTP_URL) {
     // Development fallback — clearly NOT delivered. Shown as a warning on the dashboard health panel.
     const dir = join(storageRoot(), "outbox");
@@ -30,6 +33,6 @@ export async function sendMail(m: Mail): Promise<SentMail> {
     return { messageId: `<outbox-${Date.now()}@holdup.local>`, transport: "dev_outbox", path };
   }
   const t = nodemailer.createTransport(c.SMTP_URL);
-  const info = await t.sendMail({ from: c.MAIL_FROM ?? c.IMAP_USER, to: m.to, subject: m.subject, text: m.text, html: m.html, attachments: m.attachments, headers: m.headers });
+  const info = await t.sendMail({ from: c.MAIL_FROM ?? c.IMAP_USER, to: m.to, subject: m.subject, text: m.text, html: m.html, attachments: m.attachments, headers: { ...SYSTEM_HEADERS, ...(m.headers ?? {}) } });
   return { messageId: info.messageId, transport: "smtp" };
 }

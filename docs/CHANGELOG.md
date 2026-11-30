@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-11-30 — Google setup done; single-mailbox mode
+- Google Cloud project, APIs, consent screen (published) and OAuth client created by the owner; public home page + privacy policy live at https://evan-wheeler3.github.io.
+- Same-mailbox mode for steadyhandstn@gmail.com: loop guard on all system mail; Sent-folder sender verification; messages marked read only after processing. 75 tests passing.
+
 ## 2026-11-30 — Owner decisions applied
 - YouTube only (Facebook deferred); no AI label by default (server-side default); captions with highlighted spoken words (R-CREA-004 v2, playbook v2); Central time everywhere (emails, review page, publish-hour buckets now labelled CT).
 - Runs on the owner's Mac: `ops/mac/install.sh` + launchd plist. Review emails attach a phone-sized preview when the render exceeds the mail limit; review links are omitted when the server isn't publicly reachable (reply-to-approve still works).

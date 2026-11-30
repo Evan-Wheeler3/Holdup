@@ -11,10 +11,11 @@
 | Requirement | Mechanism |
 |---|---|
 | Never publish without valid approval | Publications are only created by an applied APPROVE; `publishing/orchestrator.ts assertAuthorized` re-checks approval status, version, chosen platform and **re-hashes the file** immediately before upload |
-| Authenticate the sender | From must equal `OWNER_EMAIL` **and** the top-most `Authentication-Results` header from the trusted receiving server (`IMAP_TRUSTED_AUTHSERV`) must show `dmarc=pass` or DKIM pass aligned with the From domain. Headers from other servers are ignored (spoof-resistant) |
+| Authenticate the sender | *Same-mailbox mode* (OWNER_EMAIL = IMAP_USER, D-027): the reply's Message-ID must also exist in that account's Sent folder. Otherwise: From must equal `OWNER_EMAIL` **and** the top-most `Authentication-Results` header from the trusted receiving server (`IMAP_TRUSTED_AUTHSERV`) must show `dmarc=pass` or DKIM pass aligned with the From domain. Headers from other servers are ignored (spoof-resistant) |
 | Tie approval to exact version | Request stores `version_id` + `render_sha256`; any new render supersedes it |
 | Prevent duplicate publishing | Unique partial index content × platform × account; idempotency keys on jobs; no re-upload once a platform video id exists |
 | Prevent replay / expiry | Unique inbound Message-ID; one decision per request; TTL (default 72 h) |
+| Mail loops | All platform mail carries `Auto-Submitted`/`X-HoldUp-System`; such mail and auto-replies are ignored silently |
 | Ambiguous replies | Strict grammar; quoted history/signatures stripped; >1 command, extra text, unknown platform, other codes → "needs clarification" email, nothing changes |
 | Unrelated email content not executed | Only the single command line is interpreted; everything else is ignored and stored as an excerpt |
 | No credentials through email | Emails contain titles, metadata, an expiring review link; never tokens |
