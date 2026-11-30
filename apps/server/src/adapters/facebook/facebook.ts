@@ -41,8 +41,8 @@ export class FacebookAdapter implements PlatformAdapter {
     authentication: { supported: true, verification: "unverified", notes: "Facebook Login → long-lived user token → Page access tokens (Page tokens from a long-lived user token do not expire, per Meta docs — unverified here). Owner creates a Meta app; app role holders can use it in Development mode without App Review (verify)." },
     accountDiscovery: { supported: true, verification: "unverified", notes: "/me/accounts lists Pages the owner manages." },
     contentDiscovery: { supported: true, verification: "unverified", notes: "/{page-id}/video_reels" },
-    videoPublishing: { supported: true, verification: "search_excerpt", notes: "Reels Publishing API: start → upload to rupload.facebook.com → finish. Pages only. 30 API-published reels per rolling 24 h per Page. Min resolution 540p reported." },
-    scheduledPublishing: { supported: true, verification: "search_excerpt", notes: "finish with video_state=SCHEDULED and scheduled_publish_time (unix seconds)." },
+    videoPublishing: { supported: true, verification: "docs_read", notes: "Reels Publishing API: start → upload to rupload.facebook.com → finish. Pages only; pages_show_list, pages_read_engagement, pages_manage_posts. 30 API-published reels per rolling 24 h per Page. 9:16, min 540×960, 3–90 s." },
+    scheduledPublishing: { supported: true, verification: "docs_read", notes: "finish with video_state=SCHEDULED and scheduled_publish_time (unix s), in the future and within 29 days." },
     publishingStatus: { supported: true, verification: "unverified", notes: "GET /{video-id}?fields=status (uploading / processing / publishing phases)." },
     accountAnalytics: { supported: "partial", verification: "unverified", granularity: "realtime_counter", notes: "Page followers_count counter. Several Page Insights metrics were deprecated in 2025–26; daily Page metrics not relied on." },
     videoAnalytics: { supported: true, verification: "search_excerpt", granularity: "lifetime", notes: "/{video-id}/video_insights — lifetime totals only. Snapshots at our intervals give the time series; no platform-side hourly or daily breakdown." },
@@ -138,6 +138,9 @@ export class FacebookAdapter implements PlatformAdapter {
     }
 
     const scheduled = req.publishAt && req.publishAt.getTime() > Date.now() + 10 * 60_000;
+    if (scheduled && req.publishAt!.getTime() > Date.now() + 29 * 86400_000) {
+      throw new PlatformApiError("Facebook only accepts scheduled_publish_time within 29 days", 400, false, "validation");
+    }
     const finishParams: Record<string, string> = {
       upload_phase: "finish",
       video_id: videoId,

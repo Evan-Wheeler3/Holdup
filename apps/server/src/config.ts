@@ -25,7 +25,7 @@ const schema = z.object({
   // Meta / Facebook OAuth (owner creates a Meta app — see OPERATIONS.md)
   META_APP_ID: z.string().optional(),
   META_APP_SECRET: z.string().optional(),
-  META_GRAPH_VERSION: z.string().default("v24.0"),
+  META_GRAPH_VERSION: z.string().default("v27.0"),
 
   // Outbound mail (SMTP; e.g. a Gmail app password on a dedicated mailbox)
   SMTP_URL: z.string().optional(), // smtps://user:pass@smtp.gmail.com:465

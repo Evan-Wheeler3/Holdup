@@ -24,9 +24,14 @@
 - Video page showed frames from superseded render versions; retention axis clipped labels; tied word timestamps could reorder.
 
 ### Verified
-- 67 server tests + 2 MCP tests passing; typecheck clean; dashboard builds.
+- 69 server tests + 2 MCP tests passing; typecheck clean; dashboard builds.
 - Live stdio MCP session against a running server (see TESTING.md).
 - Screenshots of Overview, Video analysis, Monetization, mobile Overview reviewed.
+
+### Corrected after reading the official docs (late session 1)
+- YouTube: the 2020 "unverified projects upload private-only" restriction was **reversed on 2 Nov 2026** (revision history). Search excerpts had been stale. Manual-publish mode is no longer the YouTube default (migration 004, D-020); the YouTube audit is no longer a blocker.
+- YouTube quota confirmed: 100 uploads/day in their own bucket. Analytics metrics/dimensions confirmed (engagedViews, audienceWatchRatio, relativeRetentionPerformance, elapsedVideoTimeRatio; day is the finest period).
+- Meta Reels: permissions, 30/24 h, specs (3–90 s, min 540×960), 29-day scheduling window (now enforced), v27.0 default.
 
 ### Not verified / not done
 - No live platform calls (no OAuth apps yet); no real email delivery; Windsor.ai export attempts failed (trial limited to 30 days; three empty-error failures) — no real channel data imported.

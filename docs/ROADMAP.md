@@ -12,8 +12,8 @@ Repo inspected, API capabilities researched (partly blocked), docs + traceabilit
 - ⬜ Import existing videos; confirm daily data matches Studio for 3 videos.
 
 ## Phase 2 — Production integration & publishing (target: 14 Dec 2026)
-- ✅ MCP server, story reader, register CLI, package extraction, email review, reply parsing, links, publishing orchestrator, manual-publish mode.
-- ⬜ Owner: review mailbox (B-05); submit YouTube API audit (B-03).
+- ✅ MCP server, story reader, register CLI, package extraction, email review, reply parsing, links, publishing orchestrator, optional manual-publish mode.
+- ⬜ Owner: review mailbox (B-05).
 - ⬜ Add `start_production` / `register-cli` hooks to claude-animated-shorts `PRODUCTION-PIPELINE.md` and `run_mac.sh` (needs push access to that repo).
 - ⬜ Platform-metadata templates (title ≤100, description, hashtags per platform) generated from STORY.md.
 - ⬜ First real end-to-end video.

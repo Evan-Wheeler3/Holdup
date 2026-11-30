@@ -129,6 +129,14 @@ describe("Facebook adapter", () => {
     expect(fin.url).toContain(`scheduled_publish_time=${Math.floor(when.getTime() / 1000)}`);
   });
 
+  it("rejects schedules beyond Meta's 29-day window before uploading", async () => {
+    const { http, calls } = fakeHttp((c) => (c.url.includes("fields=status") ? json({ status: {} }) : c.url.startsWith("https://rupload") ? json({ success: true }) : json({ video_id: "v", upload_url: "https://rupload.facebook.com/x" })));
+    writeFileSync("/tmp/holdup-fb2.bin", Buffer.alloc(10));
+    await expect(new FacebookAdapter().publish(ctx(http, "p"), { filePath: "/tmp/holdup-fb2.bin", fileSize: 10, mimeType: "video/mp4", title: "T", description: "", hashtags: [], aiDisclosure: null, publishAt: new Date(Date.now() + 40 * 86400_000), idempotencyKey: "k" }, async () => {}))
+      .rejects.toMatchObject({ kind: "validation" });
+    expect(calls.some((c) => c.url.includes("upload_phase=finish"))).toBe(false);
+  });
+
   it("normalizes lifetime insights", async () => {
     const { http } = fakeHttp(() => json({ data: [
       { name: "fb_reels_total_plays", values: [{ value: 500 }] },

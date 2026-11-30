@@ -8,7 +8,7 @@ Section numbers refer to the original brief.
 | ID | Requirement (brief §) | Implementation | Tests | Status |
 |---|---|---|---|---|
 | R-01 | Inspect animation repo, reuse integration points (§3, §22) | `packages/mcp/src/story.ts` reads STORY/SCRIPT/words/lines/shots; rules imported from PRODUCTION-PIPELINE.md (playbook v1) | `mcp/test/story.test.ts` (real Vasa files) | Done |
-| R-02 | Verify API capabilities from official docs (§3) | `docs/API-CAPABILITIES.md`; per-capability `verification` flags in adapters | — | Partial (dev-doc hosts blocked, B-01) |
+| R-02 | Verify API capabilities from official docs (§3) | `docs/API-CAPABILITIES.md`; per-capability `verification` flags in adapters | `adapters.test.ts` | Partial (key publishing/analytics facts docs_read; Meta insights metric names + token lifetimes still unverified) |
 | R-03 | Persistent documentation set (§3) | `CLAUDE.md`, `docs/*` (16 docs) | — | Done |
 | R-04 | Traceability matrix (§3) | this file | — | Done |
 | R-05 | Modular architecture, TypeScript, relational DB, durable jobs (§4) | `docs/ARCHITECTURE.md`; Postgres; `jobs/queue.ts` | `queue.test.ts` | Done |
@@ -32,7 +32,7 @@ Section numbers refer to the original brief.
 | R-23 | REVISE creates task, preserves instructions, triggers worker when available; re-approval after revision (§8) | `revision_tasks`, `revisions.ts` (queues + tells owner it's not executed); new render supersedes | `approval-flow.test.ts` | Partial (no unattended worker, B-07) |
 | R-24 | Safeguards: valid approval, sender auth, exact version, no duplicates, no replay/expiry, re-approval on change, ambiguity → clarification, audit, no creds in email, global pause (§8) | `applyDecision`, `verifySenderAuth`, `assertAuthorized`, unique indexes, `publishing_paused` | `approval-flow`, `publishing`, `parser`, `api` tests | Done |
 | R-25 | Optional SMS (§8) | — | — | Planned |
-| R-26 | YouTube + Facebook publishing via official APIs/OAuth; platform metadata; AI disclosure; immediate + scheduled (§9) | `youtube.ts`, `facebook.ts`, orchestrator | `adapters.test.ts` (fake HTTP), `publishing.test.ts` | Built (live untested; YouTube public uploads Blocked B-03 → manual-publish mode) |
+| R-26 | YouTube + Facebook publishing via official APIs/OAuth; platform metadata; AI disclosure; immediate + scheduled (§9) | `youtube.ts`, `facebook.ts`, orchestrator | `adapters.test.ts` (fake HTTP), `publishing.test.ts` | Built (live untested; needs OAuth apps B-06/B-08) |
 | R-27 | Track upload progress, status, IDs, URL, timestamps, errors, rejections, retries (§9) | `publications`, `publication_events` | `publishing.test.ts` | Done |
 | R-28 | Durable jobs, retries, idempotency, reconciliation, partial success, independent retries (§9) | queue + orchestrator + `content.discover` | `publishing.test.ts`, `queue.test.ts` | Done |
 | R-29 | Platform-specific metadata generation (§9) | Claude supplies per-platform metadata in `request_video_approval` | — | Partial (no automatic generator/templates yet) |

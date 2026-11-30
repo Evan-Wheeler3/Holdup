@@ -9,7 +9,7 @@ The brief's "definition of success" (§21), each with a concrete, checkable test
 | 3 | Receive the completed video by email | Review email with attachment (≤18 MB) or link, metadata, ID, instructions | 🟡 composed + written to dev outbox; needs SMTP (B-05) |
 | 4 | Review on phone | `/review/:code` mobile page, Range-streamed video, buttons | 🟡 tested via HTTP; not yet opened on a phone |
 | 5 | Reply with approval or revision | IMAP poll → authenticated parser → decision; confirmation email | 🟡 `processInbound` tested with real header formats; IMAP not connected (B-05) |
-| 6 | Approved video published to YouTube and Facebook automatically | Orchestrator → adapters | 🟡 tested with fakes; **YouTube public upload blocked until API audit (B-03)** → manual-publish mode with auto-link; Facebook needs Meta app (B-08) |
+| 6 | Approved video published to YouTube and Facebook automatically | Orchestrator → adapters | 🟡 tested with fakes; needs Google OAuth client (B-06) and Meta app (B-08). (YouTube's private-only restriction for unaudited projects was lifted 2 Nov 2026 — verified) |
 | 7 | See performance in a central dashboard | Overview / Videos / Video pages | 🟡 renders; no live data until OAuth (B-06) |
 | 8 | Analytics collected automatically | Snapshot jobs at 14 offsets, daily sweep, discovery | 🟡 tested with mock adapter |
 | 9 | Compare retention against the production timeline | Video page: retention chart ↔ player ↔ transcript ↔ shots ↔ frames; findings with context | 🟡 detection tested on synthetic curves |
@@ -19,4 +19,4 @@ The brief's "definition of success" (§21), each with a concrete, checkable test
 
 ## Release gates
 - **Phase 1 accepted** when: YouTube connected via OAuth on the always-on host; existing videos imported; dashboard shows real daily data; snapshot/daily jobs running for 48 h without dead jobs.
-- **Phase 2 accepted** when: one real video goes render → email → reply APPROVE → published (YouTube via manual mode or API after audit; Facebook via API) → auto-linked → snapshots collected at 1 h and 3 h.
+- **Phase 2 accepted** when: one real video goes render → email → reply APPROVE → published to YouTube and Facebook via their APIs → auto-linked → snapshots collected at 1 h and 3 h.

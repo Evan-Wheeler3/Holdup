@@ -41,7 +41,7 @@ Rows are tagged `windsor_import`. The trial covers only the last 30 days.
 2. Reply with one line: `APPROVE HU-XXXX-XXXX` (or `… YOUTUBE ONLY`, `REJECT …`, `REVISE …: notes`, `HOLD …`) — or use the buttons on the page.
 3. You get a confirmation email ("Done: APPROVE …" / "Please clarify …" / "Revision queued (not yet executed)").
 4. "Published on youtube/facebook" email with the URL when live.
-**Until the YouTube API audit passes (B-03):** after approving, upload the video in YouTube Studio using the exact emailed title/description; within 6 h the platform links it automatically (or connect → it is matched on discovery).
+**Optional manual-publish mode:** if a platform is listed in Settings → `manual_publish_platforms`, approving sends you an "Upload manually" email (download link + exact title/description/hashtags) instead of calling the API; upload with the exact title and the platform links it within 6 h. Default: empty (YouTube and Facebook publish through their APIs).
 
 ## Emergency stop
 Dashboard → Overview → **⏸ Emergency pause** (or `POST /api/system/pause {"paused":true}`). Uploads stop before starting; queued jobs wait without using retries. Resume with the same button.

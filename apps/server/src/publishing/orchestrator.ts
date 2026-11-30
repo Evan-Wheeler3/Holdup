@@ -55,15 +55,15 @@ export async function runPublication(publicationId: string, http: HttpClient = f
   if (!pub.account_id) throw new PermanentJobError(`No connected ${pub.platform} account`);
   const { filePath, bytes } = await assertAuthorized(pub);
 
-  // Manual-publish mode (e.g. YouTube before the API audit): never call the upload API; send the owner an upload pack.
-  const manual = await getSetting<string[]>("manual_publish_platforms", ["youtube"]);
+  // Optional manual-publish mode (owner can list platforms in settings): never call the upload API; send the owner an upload pack.
+  const manual = await getSetting<string[]>("manual_publish_platforms", []);
   if (manual.includes(pub.platform)) {
     if ((pub as any).metadata?.awaiting_manual_upload) return { awaiting_manual_upload: true };
     await db().query(`UPDATE publications SET status='queued', metadata=metadata || '{"awaiting_manual_upload": true}', updated_at=now() WHERE id=$1`, [pub.id]);
     await event(pub.id, "awaiting_manual_upload", {});
     const asset = await maybeOne<{ id: string }>(db(), `SELECT id FROM assets WHERE version_id=$1 AND kind='render'`, [pub.version_id]);
     await sendOwnerNotice(`Upload manually: ${pub.title} → ${pub.platform}`, [
-      `Approved. ${pub.platform} is in manual-publish mode (API uploads are not yet allowed to be public), so please upload it yourself:`,
+      `Approved. ${pub.platform} is set to manual-publish mode in Settings, so please upload it yourself:`,
       ``, asset ? `Download (sign in to the dashboard first): ${config().PUBLIC_BASE_URL}/api/assets/${asset.id}/file` : `Download from the dashboard content page`,
       `Title: ${pub.title}`, `Description:\n${pub.description ?? ""}`, `Hashtags: ${(pub.hashtags ?? []).join(" ")}`,
       `AI-content disclosure: ${pub.ai_disclosure === null ? "platform default" : pub.ai_disclosure ? "YES (tick the altered/synthetic content box)" : "no"}`,

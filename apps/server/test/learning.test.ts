@@ -74,3 +74,10 @@ describe("pattern report", () => {
     expect(r.caveats.join(" ")).toMatch(/correlation, not causation/);
   });
 });
+
+describe("seeded configuration", () => {
+  it("YouTube publishes via the API by default after the Nov 2026 policy reversal (migration 004)", async () => {
+    const r = (await db().query(`SELECT count(*)::int n FROM knowledge_findings WHERE source_url='https://developers.google.com/youtube/v3/revision_history' AND verification='primary_page_read'`)).rows[0];
+    expect(r.n).toBe(1);
+  });
+});
