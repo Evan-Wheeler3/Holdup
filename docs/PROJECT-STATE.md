@@ -19,7 +19,9 @@ API upload has been done yet. The learning system has not improved anything yet.
 ## What is built but unverified live
 YouTube publishing (API upload) and an APPROVE reply leading to a publish; analytics snapshots
 (1 h / 3 h …) on a newly published video; Facebook (deferred); deployment via docker-compose.
-Imported view counts not yet cross-checked against YouTube Studio by the owner (3 videos listed in next action).
+Imported views cross-checked 2026-11-30 against public YouTube counts (TubeBuddy panel, 3 significant figures):
+Barrels 2,871 vs 2.87K · Seatbelt 1,467 vs 1.47K · "November 11, 2026" 1,193 vs 1.20K (public includes 29–30 Nov);
+channel 27 videos / 30 subscribers match. Studio itself wasn't used (browser signed in to a different channel).
 
 ## Current limitations (known)
 - YouTube API uploads: default quota 100/day (plenty for 1–2 videos/day). The 2020 private-only restriction was lifted on 2 Nov 2026 (verified), so no audit is needed to publish publicly. Optional manual-publish mode exists per platform.
@@ -34,6 +36,6 @@ Imported view counts not yet cross-checked against YouTube Studio by the owner (
 See `docs/REQUIREMENTS.md`: 51 tracked; Done 23 · Built 13 · Partial 11 · Planned 4 (blocked items noted inline).
 
 ## Exact next action
-1. **Owner:** compare views (publish date → 28 Nov) in YouTube Studio with the platform: "Why are Barrels Shaped like that??" 2,871 · "That annoying seatbelt lock…" 1,467 · "November 11, 2026" 1,193. Report any large gap.
-2. **Claude:** connect the animation repo (`claude-animated-shorts`): stage-0 `start_production` call, `run_mac.sh` → `register-cli.ts` after render, `request_video_approval`; then run one real video through review email → reply APPROVE → API publish, and confirm the 1 h / 3 h snapshots. Update API-CAPABILITIES.md verification levels to live-verified for what was exercised.
+1. Done 2026-11-30: view cross-check (above); animation repo connected (claude-animated-shorts PR #12 merged: `holdup_register.sh`, run_mac.sh step 5/5, pipeline doc); MCP server `holdup` registered for that repo on the Mac.
+2. **Next real video:** after GATE D, `request_video_approval` → owner replies APPROVE → watch the API upload, `publish.status`, and the 1 h / 3 h snapshots. Update API-CAPABILITIES.md verification levels to live-verified for what was exercised.
 3. Note for future sessions: `.gitignore`'s `storage/` previously hid `apps/server/src/storage/` (re-created 2026-11-30 from its call sites; now un-ignored). The `@holdup/contract` typecheck script needs `typescript` as a devDependency.
