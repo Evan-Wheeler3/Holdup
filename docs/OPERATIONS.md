@@ -37,6 +37,17 @@ Without `SMTP_URL`, review emails are written to `storage/outbox/` (the health p
 - **Facebook** (B-08): Connect lists the Pages you manage; every Page you grant is added.
 - Reconnect if an account shows `needs_reauth` (expired/revoked token).
 
+## Daily learning loop (Mac)
+Every morning at 07:30 `ops/mac/learning-loop.sh` updates `claude-animated-shorts/videos/LEARNING-LOG.md` on `main`:
+1. `apps/server/src/learning/log-report.ts` generates the data table from the database (no AI-written numbers).
+2. If the data changed, `claude -p` (Opus, `ops/mac/learning-prompt.md`) revises observations, hypotheses, experiments,
+   "Guidance for the next video" and "Proposed rule changes"; new observations/proposals are also sent to the platform.
+3. Guards in the script: only `videos/LEARNING-LOG.md` may change and the generated table must be untouched, else the run
+   is discarded. Rule files are never edited (owner approves proposals).
+Works in a private detached checkout (`~/HoldUp/learning-worktree`), never the owner's working copy.
+Install: `bash ops/mac/install-learning.sh`. Try: `bash ops/mac/learning-loop.sh --dry-run --force` (read-only; result in
+`~/Library/Application Support/HoldUp/`). Log: `~/Library/Logs/holdup-learning.log`. Model: `LEARNING_MODEL` (default opus).
+
 ## Connect Claude Code (MCP)
 ```bash
 pnpm --filter @holdup/server exec tsx src/auth/cli.ts create-token claude-code production,read   # prints hu_… once

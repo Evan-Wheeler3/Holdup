@@ -37,5 +37,6 @@ See `docs/REQUIREMENTS.md`: 51 tracked; Done 23 · Built 13 · Partial 11 · Pla
 
 ## Exact next action
 1. Done 2026-11-30: view cross-check (above); animation repo connected (claude-animated-shorts PR #12 merged: `holdup_register.sh`, run_mac.sh step 5/5, pipeline doc); MCP server `holdup` registered for that repo on the Mac.
-2. **Next real video:** after GATE D, `request_video_approval` → owner replies APPROVE → watch the API upload, `publish.status`, and the 1 h / 3 h snapshots. Update API-CAPABILITIES.md verification levels to live-verified for what was exercised.
+2. **Learning loop live (D-030):** daily 07:30, log at `~/Library/Logs/holdup-learning.log`. Owner to merge claude-animated-shorts PR #13 so preflight reads the guidance.
+3. **Next real video:** after GATE D, `request_video_approval` → owner replies APPROVE → watch the API upload, `publish.status`, and the 1 h / 3 h snapshots. Update API-CAPABILITIES.md verification levels to live-verified for what was exercised.
 3. Note for future sessions: `.gitignore`'s `storage/` previously hid `apps/server/src/storage/` (re-created 2026-11-30 from its call sites; now un-ignored). The `@holdup/contract` typecheck script needs `typescript` as a devDependency.

@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Daily learning loop: updates claude-animated-shorts/videos/LEARNING-LOG.md from YouTube data.
+  Install:  bash ops/mac/install-learning.sh   (fills in the paths below and loads this file)
+  Logs:     ~/Library/Logs/holdup-learning.log
+  Runs at 07:30 local time (after the platform's ~05:17 analytics pull). If the Mac is asleep then, it runs on wake.
+-->
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>com.holdup.learning</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/bin/bash</string>
+    <string>__REPO__/ops/mac/learning-loop.sh</string>
+  </array>
+  <key>StartCalendarInterval</key>
+  <dict><key>Hour</key><integer>7</integer><key>Minute</key><integer>30</integer></dict>
+  <key>StandardOutPath</key><string>__HOME__/Library/Logs/holdup-learning.log</string>
+  <key>StandardErrorPath</key><string>__HOME__/Library/Logs/holdup-learning.log</string>
+</dict>
+</plist>
