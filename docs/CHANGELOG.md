@@ -1,6 +1,8 @@
 # Changelog
 
 ## 2026-11-30 — First live install on the owner's Mac
+- **Fixed (data):** daily analytics/retention backfill started at the UTC publish date, dropping the Pacific launch day for evening uploads (10,849 views missing across 10 Shorts; e.g. Phil 534 → 1,797). Now starts at the Pacific day; re-collected; matches the hand-built learning log.
+- **Added:** `src/learning/log-report.ts` prints the LEARNING-LOG data table from the database.
 - **Fixed:** `apps/server/src/storage/store.ts` was never committed (`.gitignore`'s `storage/` matched the source folder); re-created from its call sites (content-addressed keys, atomic copy + checksum, path-escape guard) and un-ignored. Server failed to start without it.
 - **Fixed (D-029):** same-mailbox polling opened *every* unread INBOX message and marked it read; on the owner's real inbox it marked 15 unrelated emails read (restored to unread). Now only unseen mail From the owner is a candidate; sender auth + parser unchanged.
 - **Fixed:** request logs printed query strings (OAuth `code`/`state`, review-link tokens); values are now redacted.

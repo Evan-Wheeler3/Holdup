@@ -69,6 +69,9 @@ function sortObj(o: Record<string, number>) { return Object.fromEntries(Object.e
  * Daily sweep: pull the platform's own daily series + retention for every live publication (backfilling from
  * publish date), channel counters, and weekly long-term snapshots for videos older than the last offset.
  */
+/** Calendar day (YYYY-MM-DD) in America/Los_Angeles, the day boundary platform analytics reports use. */
+export const analyticsDay = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Los_Angeles" }).format(d);
+
 export async function dailySweep(http: HttpClient = fetch) {
   const pubs = await many<any>(db(), `SELECT p.* FROM publications p JOIN platform_accounts a ON a.id=p.account_id
     WHERE p.status IN ('published','imported') AND p.platform_video_id IS NOT NULL AND a.status='connected'`);
@@ -80,7 +83,9 @@ export async function dailySweep(http: HttpClient = fetch) {
   for (const p of pubs) {
     const adapter = getAdapter(p.platform);
     const ctx = contextFor(await getAccount(p.account_id), http);
-    const start = isoDay(new Date(p.published_at ?? p.created_at));
+    // Platform analytics days are Pacific (YouTube Analytics, Meta insights). Starting from the UTC date dropped the
+    // publish day — where a Short gets most of its views — for anything published after ~4-5 pm Pacific.
+    const start = analyticsDay(new Date(p.published_at ?? p.created_at));
     const end = isoDay(today);
     try {
       if (adapter.getVideoDaily) {
