@@ -38,6 +38,17 @@ export const sameMailboxMode = () => {
 };
 
 /**
+ * Which unseen INBOX messages the poller may open (and later mark read).
+ * Same-mailbox mode: the mailbox is the owner's real inbox, so only messages whose From is the owner are candidates —
+ * only those could ever be approved, and the owner's other unread mail is never opened or marked read.
+ * This only narrows the candidate set; sender authentication and the strict parser still run on every candidate.
+ * Dedicated-mailbox mode: every unseen message (non-owner mail is logged as rejected_auth for the audit trail).
+ */
+export function inboxSearchQuery(): { seen: false; from?: string } {
+  return sameMailboxMode() ? { seen: false, from: config().OWNER_EMAIL! } : { seen: false };
+}
+
+/**
  * Process one inbound reply. The email body is untrusted: it is only ever matched against the strict
  * command grammar; nothing else in it is interpreted. Returns a short outcome string.
  */
@@ -85,7 +96,7 @@ export async function pollMailbox(): Promise<{ processed: number; results: strin
     const lock = await client.getMailboxLock("INBOX");
     const pending: { uid: number; source: Buffer }[] = [];
     try {
-      const uids = (await client.search({ seen: false }, { uid: true })) || [];
+      const uids = (await client.search(inboxSearchQuery(), { uid: true })) || [];
       for (const uid of uids.slice(0, 50)) {
         const m = await client.fetchOne(String(uid), { source: true }, { uid: true });
         if (m && m.source) pending.push({ uid, source: m.source });

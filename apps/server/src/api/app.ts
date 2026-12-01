@@ -29,8 +29,27 @@ export function need(scope: "production" | "read" | "owner") {
   };
 }
 
+/** Query values can be secrets (OAuth `code`/`state`, signed review-link tokens): log only the parameter names. */
+export function redactUrl(url: string): string {
+  const i = url.indexOf("?");
+  if (i < 0) return url;
+  const names = url.slice(i + 1).split("&").filter(Boolean).map((kv) => kv.split("=")[0]);
+  return `${url.slice(0, i)}?${names.map((n) => `${n}=[redacted]`).join("&")}`;
+}
+
 export async function buildApp(): Promise<FastifyInstance> {
-  const app = Fastify({ logger: config().NODE_ENV === "test" ? false : { level: "info", redact: ["req.headers.authorization", "req.headers.cookie"] }, bodyLimit: 5 * 1024 * 1024, trustProxy: true });
+  const app = Fastify({
+    logger: config().NODE_ENV === "test" ? false : {
+      level: "info",
+      redact: ["req.headers.authorization", "req.headers.cookie"],
+      serializers: {
+        req: (req: { method: string; url: string; hostname?: string; ip?: string }) =>
+          ({ method: req.method, url: redactUrl(req.url), host: req.hostname, remoteAddress: req.ip }),
+      },
+    },
+    bodyLimit: 5 * 1024 * 1024,
+    trustProxy: true,
+  });
   await app.register(cookie);
   await app.register(formbody);
   await app.register(multipart, { limits: { fileSize: 4 * 1024 * 1024 * 1024, files: 1 } });

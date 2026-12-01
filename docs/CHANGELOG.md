@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-11-30 — First live install on the owner's Mac
+- **Fixed:** `apps/server/src/storage/store.ts` was never committed (`.gitignore`'s `storage/` matched the source folder); re-created from its call sites (content-addressed keys, atomic copy + checksum, path-escape guard) and un-ignored. Server failed to start without it.
+- **Fixed (D-029):** same-mailbox polling opened *every* unread INBOX message and marked it read; on the owner's real inbox it marked 15 unrelated emails read (restored to unread). Now only unseen mail From the owner is a candidate; sender auth + parser unchanged.
+- **Fixed:** request logs printed query strings (OAuth `code`/`state`, review-link tokens); values are now redacted.
+- Live: YouTube connected; 27 uploads imported; 252 daily rows + 23 retention curves; 118 channel days. 79 tests passing.
+
 ## 2026-11-30 — Google setup done; single-mailbox mode
 - Google Cloud project, APIs, consent screen (published) and OAuth client created by the owner; public home page + privacy policy live at https://evan-wheeler3.github.io.
 - Same-mailbox mode for steadyhandstn@gmail.com: loop guard on all system mail; Sent-folder sender verification; messages marked read only after processing. 75 tests passing.
