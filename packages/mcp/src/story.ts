@@ -16,6 +16,23 @@ export interface StoryPackage {
 
 const read = (p: string) => (existsSync(p) ? readFileSync(p, "utf8") : undefined);
 
+/**
+ * voice/words.json comes in two shapes: the current `{word, line?, start, end}` (Vasa onward) and the compact
+ * `{w, a, b}` written by older stories (e.g. guardrail-crumple). Convert compact rows; leave anything else as is
+ * so the contract's validation still reports genuinely malformed files.
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- validated by the contract on the API side
+export function normalizeWords(rows: unknown): any {
+  if (!Array.isArray(rows)) return rows;
+  return rows.map((r) => {
+    if (r && typeof r === "object" && !("word" in r) && "w" in r && "a" in r && "b" in r) {
+      const { w, a, b, ...rest } = r as { w: unknown; a: unknown; b: unknown };
+      return { ...rest, word: w, start: a, end: b };
+    }
+    return r;
+  });
+}
+
 /** Parse the ```yaml block at the top of STORY.md (flat key: value pairs only). */
 export function parseStoryYaml(md: string): Record<string, string> {
   const m = /```ya?ml\n([\s\S]*?)```/.exec(md);
@@ -72,7 +89,7 @@ export function readStory(dir: string): StoryPackage {
     script: scriptMd ? { script_text: scriptMd, emphasis_text: emph } : undefined,
     timeline: {
       fps: shotsJson?.fps ?? 30,
-      words: words ? JSON.parse(words) : [],
+      words: words ? normalizeWords(JSON.parse(words)) : [],
       lines: lines ? JSON.parse(lines) : [],
       shots: shotsJson?.shots ?? (Array.isArray(shotsJson) ? shotsJson : []),
       events: [],

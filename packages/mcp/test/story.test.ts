@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ContentRegistration, Timeline } from "@holdup/contract";
-import { parseFactTable, parseStoryYaml, readStory } from "../src/story.js";
+import { normalizeWords, parseFactTable, parseStoryYaml, readStory } from "../src/story.js";
 
 // Fixture copied verbatim from claude-animated-shorts/videos/vasa-warship (real production files).
 const DIR = new URL("./fixtures/vasa-warship", import.meta.url).pathname;
@@ -19,6 +19,11 @@ describe("story package reader", () => {
     expect(t.shots.length).toBeGreaterThan(20);
     expect(t.shots[0]).toMatchObject({ id: 1, a: 0, b: 64 });
     expect(pkg.script?.script_text.length).toBeGreaterThan(100);
+  });
+  it("accepts the compact {w,a,b} words.json written by older stories", () => {
+    const words = normalizeWords([{ w: "The", a: 0, b: 0.08 }, { word: "road", line: "L01", start: 0.08, end: 0.26 }]);
+    const t = Timeline.parse({ fps: 30, words, lines: [], shots: [], events: [] });
+    expect(t.words).toEqual([{ word: "The", start: 0, end: 0.08 }, { word: "road", line: "L01", start: 0.08, end: 0.26 }]);
   });
   it("parses the sourced fact table including owner-decision flags", () => {
     const md = require("node:fs").readFileSync(`${DIR}/STORY.md`, "utf8");

@@ -4,6 +4,8 @@
 - **Fixed:** `apps/server/src/storage/store.ts` was never committed (`.gitignore`'s `storage/` matched the source folder); re-created from its call sites (content-addressed keys, atomic copy + checksum, path-escape guard) and un-ignored. Server failed to start without it.
 - **Fixed (D-029):** same-mailbox polling opened *every* unread INBOX message and marked it read; on the owner's real inbox it marked 15 unrelated emails read (restored to unread). Now only unseen mail From the owner is a candidate; sender auth + parser unchanged.
 - **Fixed:** request logs printed query strings (OAuth `code`/`state`, review-link tokens); values are now redacted.
+- **Fixed:** story reader accepts the compact `{w,a,b}` words.json of older stories (guardrail-crumple). MCP tests 3/3.
+- Live email-loop test passed (review email → REJECT reply → rejected, nothing published).
 - Live: YouTube connected; 27 uploads imported; 252 daily rows + 23 retention curves; 118 channel days. 79 tests passing.
 
 ## 2026-11-30 — Google setup done; single-mailbox mode

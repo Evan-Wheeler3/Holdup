@@ -6,17 +6,18 @@ _Last updated: 2026-11-30 (Mac install live: YouTube connected, analytics flowin
 Phase 0 is complete. Phase 1 (analytics MVP) is **live on the owner's Mac** (launchd service, Postgres 16):
 YouTube @holdupanimation connected; 27 uploads imported; per-video daily analytics (252 rows / 23 videos) and
 retention curves collected from the API; 118 days of channel daily metrics. Phase 2 (publishing + email approvals)
-is built and tested; SMTP/IMAP logins to steadyhandstn@gmail.com are verified, but no live review email or
+is built and tested; the review-email → reply loop is verified live (REJECT test), but no live APPROVE or
 API upload has been done yet. The learning system has not improved anything yet.
 
 ## What works (verified)
 - **Live (2026-11-30):** YouTube OAuth (4 scopes), `content.discover` import, `analytics.daily` backfill incl. retention, IMAP polling in same-mailbox mode (owner-only filter, D-029), SMTP send (one clarification notice). No dead jobs.
+- **Live email loop (2026-11-30, HU-GY3H-9U5H):** register-cli → render upload → package extraction (18 frames, thumbnail, contact sheet) → review email with 2.2 MB phone preview → owner replied REJECT from the phone → Sent-folder auth passed → rejected, confirmation emailed, no publication created. Test was scheduled for 2027 as a safety net.
 - Server: 79 integration tests on real Postgres + ffmpeg (approvals, safeguards, publishing, queue, snapshots, package extraction, adapters against fake HTTP, rules, experiments, API auth, inbox filter, log redaction). MCP: story reader on real Vasa files.
 - Live local run: MCP stdio → API → worker: register Vasa (211 words, 21 lines, 35 shots), upload render, extract package, create approval, send review email (dev outbox).
 - Dashboard renders (desktop and mobile) against the local server with labelled mock data.
 
 ## What is built but unverified live
-YouTube publishing (API upload), review email with attachment + reply approval end-to-end; analytics snapshots
+YouTube publishing (API upload) and an APPROVE reply leading to a publish; analytics snapshots
 (1 h / 3 h …) on a newly published video; Facebook (deferred); deployment via docker-compose.
 Imported view counts not yet cross-checked against YouTube Studio by the owner (3 videos listed in next action).
 
